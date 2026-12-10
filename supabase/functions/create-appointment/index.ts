@@ -75,6 +75,24 @@ serve(FN, async (req) => {
     }
   }
 
+  // Cliente bloqueado pelo dono (na mão ou por excesso de faltas)
+  const { data: blocked, error: blockErr } = await db.rpc('customer_booking_blocked', {
+    p_phone: phone,
+    ...(user ? { p_auth_user_id: user.id } : {}),
+  })
+  if (blockErr) {
+    log.error(FN, 'block_check_failed', { code: blockErr.code })
+    throw new AppError(500, 'internal_error', 'Não foi possível concluir o agendamento.')
+  }
+  if (blocked) {
+    log.info(FN, 'customer_blocked')
+    throw new AppError(
+      403,
+      'booking_blocked',
+      'Não é possível agendar online com este celular. Fale com a barbearia pelo WhatsApp para marcar.',
+    )
+  }
+
   // Revalida o horário com a mesma regra da listagem
   const startsAt = new Date(body.starts_at)
   const now = new Date()

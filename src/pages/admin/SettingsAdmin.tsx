@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 import { ErrorState, Spinner } from '@/components/states'
@@ -93,7 +93,68 @@ export function SettingsAdmin() {
           </form>
         </Card>
       </section>
+      <NoShowSettings key={settings.data.no_show_block_limit ?? 'off'} current={settings.data.no_show_block_limit} />
       <ReturnReminderSettings />
     </div>
+  )
+}
+
+/** Bloqueio de agendamento online depois de X faltas. */
+function NoShowSettings({ current }: { current: number | null }) {
+  const qc = useQueryClient()
+  const [value, setValue] = useState(current === null ? '' : String(current))
+  const n = value.trim() === '' ? null : Number(value)
+  const invalid = n !== null && (!Number.isInteger(n) || n < 1 || n > 50)
+
+  const save = useMutation({
+    mutationFn: async () => {
+      const { error } = await supabase.from('app_settings').update({ no_show_block_limit: n }).eq('id', true)
+      if (error) throw error
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['admin'] })
+      void qc.invalidateQueries({ queryKey: ['catalog'] })
+    },
+  })
+
+  return (
+    <section>
+      <SectionTitle>Faltas</SectionTitle>
+      <Card>
+        <form
+          noValidate
+          className="space-y-3"
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (!invalid) save.mutate()
+          }}
+        >
+          <Input
+            label="Bloquear agendamento online depois de quantas faltas"
+            type="number"
+            inputMode="numeric"
+            min={1}
+            max={50}
+            placeholder="Desligado"
+            hint="Faltas = atendimentos marcados como “Não compareceu”. Deixe vazio para não bloquear ninguém."
+            error={invalid ? 'Use um número de 1 a 50, ou deixe vazio.' : undefined}
+            value={value}
+            onChange={(e) => {
+              setValue(e.target.value)
+              save.reset()
+            }}
+          />
+          <p className="text-xs text-muted">
+            O cliente bloqueado não consegue marcar pelo site; você e os barbeiros ainda podem marcar para ele pelo app.
+            Para liberar, abra o cliente em Gestão › Clientes.
+          </p>
+          {save.isError ? <Notice tone="error">{errorMessage(save.error)}</Notice> : null}
+          {save.isSuccess ? <Notice tone="success">Salvo.</Notice> : null}
+          <Button type="submit" variant="secondary" disabled={invalid} loading={save.isPending}>
+            Salvar
+          </Button>
+        </form>
+      </Card>
+    </section>
   )
 }

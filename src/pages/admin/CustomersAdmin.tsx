@@ -3,6 +3,7 @@ import { useDeferredValue, useState } from 'react'
 import { EmptyState, ErrorState, Spinner } from '@/components/states'
 import { Badge, Button, Card, Input, Notice, SectionTitle } from '@/components/ui'
 import { errorMessage } from '@/lib/api'
+import { useCatalog } from '@/lib/catalog'
 import { formatShortDate, formatTime, STATUS_LABEL } from '@/lib/format'
 import { maskBrPhone } from '@/lib/phoneMask'
 import { formatBrPhone, normalizeBrPhone } from '@/lib/shared'
@@ -22,7 +23,7 @@ function useCustomers(search: string) {
     queryFn: async () => {
       let q = supabase
         .from('customers')
-        .select('id, name, phone, is_guest, auth_user_id, created_at, appointments(starts_at, status), loyalty_stamps(redemption_id), customer_subscriptions(id, plan_name, cuts_included, starts_on, ends_on, price_cents, payment_method, paid_at)')
+        .select('id, name, phone, is_guest, auth_user_id, created_at, blocked, no_shows_cleared_at, appointments(starts_at, status), loyalty_stamps(redemption_id), customer_subscriptions(id, plan_name, cuts_included, starts_on, ends_on, price_cents, payment_method, paid_at)')
         .order('name')
         .limit(PAGE)
       // tira caracteres que quebram o filtro do PostgREST
@@ -120,6 +121,9 @@ function CustomerCard({
   const hasAccount = !c.is_guest && c.auth_user_id !== null
   const today = dateInTz(useNow(), APP_TIMEZONE)
   const sub = currentSubscription(c.customer_subscriptions, today)
+  const limit = useCatalog().data?.settings.no_show_block_limit ?? null
+  const noShows = countNoShows(c)
+  const blocked = c.blocked || (limit !== null && noShows >= limit)
 
   return (
     <Card className="p-0">
@@ -135,6 +139,7 @@ function CustomerCard({
         </span>
         <span className="flex shrink-0 flex-col items-end gap-1 text-xs text-muted">
           <span className="flex gap-1">
+            {blocked ? <Badge tone="cancelled">Bloqueado</Badge> : null}
             {sub ? <Badge tone={sub.paid_at ? 'scheduled' : 'cancelled'}>{sub.paid_at ? 'Assinante' : 'Assinatura pendente'}</Badge> : null}
             <Badge tone={hasAccount ? 'completed' : 'neutral'}>{hasAccount ? 'Com conta' : 'Visitante'}</Badge>
           </span>
@@ -163,6 +168,7 @@ function CustomerCard({
                   <dd>{hasAccount ? stamps : 'só com conta'}</dd>
                 </div>
               </dl>
+              <BlockSection customer={c} noShows={noShows} limit={limit} blocked={blocked} />
               <CustomerSubscription customerId={c.id} subs={c.customer_subscriptions} />
               <History appointments={c.appointments} />
               <div className="flex flex-wrap gap-2">
@@ -308,6 +314,70 @@ function DeleteConfirm({
           Voltar
         </Button>
       </div>
+    </div>
+  )
+}
+
+/** Faltas que contam para o bloqueio (depois da última liberação). */
+function countNoShows(c: Customer) {
+  const since = c.no_shows_cleared_at ? new Date(c.no_shows_cleared_at).getTime() : -Infinity
+  return c.appointments.filter((a) => a.status === 'no_show' && new Date(a.starts_at).getTime() > since).length
+}
+
+function BlockSection({
+  customer: c,
+  noShows,
+  limit,
+  blocked,
+}: {
+  customer: Customer
+  noShows: number
+  limit: number | null
+  blocked: boolean
+}) {
+  const qc = useQueryClient()
+  const set = useMutation({
+    mutationFn: async (next: boolean) => {
+      const { error } = await supabase.rpc('admin_set_customer_blocked', { p_id: c.id, p_blocked: next })
+      if (error) throw error
+    },
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['admin', 'customers'] }),
+  })
+
+  const reason = c.blocked ? 'Bloqueado por você.' : blocked ? 'Bloqueado automaticamente pelas faltas.' : null
+
+  return (
+    <div className={`rounded-lg border p-3 text-sm ${blocked ? 'border-danger/40' : 'border-line'}`}>
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <p>
+            Faltas: <strong>{noShows}</strong>
+            {limit !== null ? <span className="text-muted"> de {limit} para bloquear</span> : null}
+          </p>
+          {reason ? (
+            <p className="text-danger">{reason} Não consegue agendar pelo site.</p>
+          ) : (
+            <p className="text-xs text-muted">Pode agendar pelo site.</p>
+          )}
+        </div>
+        {blocked ? (
+          <Button size="sm" variant="secondary" loading={set.isPending} onClick={() => set.mutate(false)}>
+            Liberar
+          </Button>
+        ) : (
+          <Button size="sm" variant="ghost" className="text-danger" loading={set.isPending} onClick={() => set.mutate(true)}>
+            Bloquear
+          </Button>
+        )}
+      </div>
+      {blocked ? (
+        <p className="mt-2 text-xs text-muted">Liberar zera a contagem: as faltas até hoje deixam de contar.</p>
+      ) : null}
+      {set.isError ? (
+        <div className="mt-2">
+          <Notice tone="error">{errorMessage(set.error)}</Notice>
+        </div>
+      ) : null}
     </div>
   )
 }

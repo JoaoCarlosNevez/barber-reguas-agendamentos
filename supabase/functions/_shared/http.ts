@@ -12,6 +12,7 @@ export type ErrorCode =
   | 'rate_limited'
   | 'bot_detected'
   | 'slot_unavailable'
+  | 'booking_blocked'
   | 'invalid_services'
   | 'date_out_of_range'
   | 'cancel_too_late'

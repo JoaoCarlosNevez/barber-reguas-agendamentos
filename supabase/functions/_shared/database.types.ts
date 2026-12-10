@@ -7,14 +7,14 @@ export type Database = {
           Tables: {
             "app_settings": {
                   Row: {
-                    "cancel_min_notice_hours": number,"id": boolean,"max_booking_days": number,"min_booking_notice_min": number,"return_reminder_days": number,"return_reminder_enabled": boolean,"return_reminder_from_hour": number,"return_reminder_message": string,"return_reminder_until_hour": number,"slot_step_min": number,"timezone": string,"updated_at": string
+                    "cancel_min_notice_hours": number,"id": boolean,"max_booking_days": number,"min_booking_notice_min": number,"no_show_block_limit": number | null,"return_reminder_days": number,"return_reminder_enabled": boolean,"return_reminder_from_hour": number,"return_reminder_message": string,"return_reminder_until_hour": number,"slot_step_min": number,"timezone": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "cancel_min_notice_hours"?: number,"id"?: boolean,"max_booking_days"?: number,"min_booking_notice_min"?: number,"return_reminder_days"?: number,"return_reminder_enabled"?: boolean,"return_reminder_from_hour"?: number,"return_reminder_message"?: string,"return_reminder_until_hour"?: number,"slot_step_min"?: number,"timezone"?: string,"updated_at"?: string
+                    "cancel_min_notice_hours"?: number,"id"?: boolean,"max_booking_days"?: number,"min_booking_notice_min"?: number,"no_show_block_limit"?: number | null,"return_reminder_days"?: number,"return_reminder_enabled"?: boolean,"return_reminder_from_hour"?: number,"return_reminder_message"?: string,"return_reminder_until_hour"?: number,"slot_step_min"?: number,"timezone"?: string,"updated_at"?: string
                   }
                   Update: {
-                    "cancel_min_notice_hours"?: number,"id"?: boolean,"max_booking_days"?: number,"min_booking_notice_min"?: number,"return_reminder_days"?: number,"return_reminder_enabled"?: boolean,"return_reminder_from_hour"?: number,"return_reminder_message"?: string,"return_reminder_until_hour"?: number,"slot_step_min"?: number,"timezone"?: string,"updated_at"?: string
+                    "cancel_min_notice_hours"?: number,"id"?: boolean,"max_booking_days"?: number,"min_booking_notice_min"?: number,"no_show_block_limit"?: number | null,"return_reminder_days"?: number,"return_reminder_enabled"?: boolean,"return_reminder_from_hour"?: number,"return_reminder_message"?: string,"return_reminder_until_hour"?: number,"slot_step_min"?: number,"timezone"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     
@@ -157,14 +157,14 @@ isOneToOne: false
                   ]
                 },"customers": {
                   Row: {
-                    "auth_user_id": string | null,"created_at": string,"id": string,"is_guest": boolean,"name": string,"phone": string
+                    "auth_user_id": string | null,"blocked": boolean,"created_at": string,"id": string,"is_guest": boolean,"name": string,"no_shows_cleared_at": string | null,"phone": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "auth_user_id"?: string | null,"created_at"?: string,"id"?: string,"is_guest"?: boolean,"name": string,"phone": string
+                    "auth_user_id"?: string | null,"blocked"?: boolean,"created_at"?: string,"id"?: string,"is_guest"?: boolean,"name": string,"no_shows_cleared_at"?: string | null,"phone": string
                   }
                   Update: {
-                    "auth_user_id"?: string | null,"created_at"?: string,"id"?: string,"is_guest"?: boolean,"name"?: string,"phone"?: string
+                    "auth_user_id"?: string | null,"blocked"?: boolean,"created_at"?: string,"id"?: string,"is_guest"?: boolean,"name"?: string,"no_shows_cleared_at"?: string | null,"phone"?: string
                   }
                   Relationships: [
                     
@@ -398,6 +398,9 @@ isOneToOne: false
 "admin_delete_subscription":
 { Args: { "p_id": string }; Returns: undefined
                            },
+"admin_set_customer_blocked":
+{ Args: { "p_blocked": boolean,"p_id": string }; Returns: undefined
+                           },
 "admin_set_subscription_payment":
 { Args: { "p_id": string,"p_payment_method": Database["public"]['Enums']["payment_method"],"p_price_cents": number }; Returns: undefined
                            },
@@ -407,10 +410,12 @@ isOneToOne: false
 "admin_update_customer":
 { Args: { "p_id": string,"p_name": string,"p_phone": string }; Returns: {
               "auth_user_id": string | null,
+"blocked": boolean,
 "created_at": string,
 "id": string,
 "is_guest": boolean,
 "name": string,
+"no_shows_cleared_at": string | null,
 "phone": string
             }
                           SetofOptions: {
@@ -442,6 +447,9 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"customer_booking_blocked":
+{ Args: { "p_auth_user_id"?: string,"p_phone": string }; Returns: boolean
+                           },
 "subscription_usage":
 { Args: { "p_ids": (string)[] }; Returns: {
               "subscription_id": string,"used": number
