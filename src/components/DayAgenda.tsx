@@ -18,7 +18,7 @@ import {
 import { addDays, dateInTz, formatBrPhone, zonedToUtc } from '@/lib/shared'
 import { type Enums, supabase } from '@/lib/supabase'
 import { useNow } from '@/hooks/useNow'
-import { cancelWhatsappUrl } from '@/lib/whatsapp'
+import { cancelWhatsappUrl, reminderWhatsappUrl } from '@/lib/whatsapp'
 
 type Status = Enums<'appointment_status'>
 type PaymentMethod = Enums<'payment_method'>
@@ -270,16 +270,20 @@ export function DayAgenda({
                           <a
                             className="text-blue underline underline-offset-2"
                             href={
-                              a.status === 'cancelled' && a.cancelled_by !== 'customer'
-                                ? (cancelWhatsappUrl(a) ?? `https://wa.me/${c.phone.replace('+', '')}`)
-                                : `https://wa.me/${c.phone.replace('+', '')}`
+                              (a.status === 'cancelled' && a.cancelled_by !== 'customer'
+                                ? cancelWhatsappUrl(a)
+                                : a.status === 'scheduled' && new Date(a.starts_at).getTime() > now
+                                  ? reminderWhatsappUrl(a, nowDate)
+                                  : null) ?? `https://wa.me/${c.phone.replace('+', '')}`
                             }
                             target="_blank"
                             rel="noreferrer"
                           >
                             {a.status === 'cancelled' && a.cancelled_by !== 'customer'
                               ? 'Avisar cancelamento no WhatsApp'
-                              : 'WhatsApp'}
+                              : a.status === 'scheduled' && new Date(a.starts_at).getTime() > now
+                                ? 'Lembrar no WhatsApp'
+                                : 'WhatsApp'}
                           </a>
                         </p>
                       ) : null}
